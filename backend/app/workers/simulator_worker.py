@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.db.database import SessionLocal
 from app.models.match import Match
 from app.services.ai_tasks import schedule
+from app.services.push_tasks import notify
 from app.services.simulator import ensure_demo, tick
 
 log = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ def run(stop: threading.Event) -> None:
                         for event in events:             # then broadcast
                             client.publish(f"match:{event['match_id']}", json.dumps(event))
                         schedule(events)  # AI runs in the background and never delays the next ball
+                        notify(events)    # so do wicket notifications
                 except Exception:
                     log.exception("Simulator step failed for %s", match_id)
             stop.wait(settings.simulator_interval)

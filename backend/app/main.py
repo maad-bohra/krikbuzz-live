@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import admin, auth, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops
+from app.api import admin, auth, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops, push
 from app.core.config import settings
 from app.websockets import routes as ws_routes
 from app.websockets.manager import redis_listener
@@ -53,5 +53,5 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"error": "invalid_request", "message": message}, status_code=422)
 
 
-for module in (auth, admin, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops, ws_routes):
+for module in (auth, admin, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops, push, ws_routes):
     app.include_router(module.router)

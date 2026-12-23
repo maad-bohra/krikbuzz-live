@@ -31,7 +31,7 @@ def fail(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status, {"error": code, "message": message})
 
 
-def build_context(db: Session, match_id: str) -> str:
+def build_context(db: Session, match_id: str) -> tuple[str, dict, dict]:
     board = scoreboard(match_id, db)
     _, stats = stats_for(match_id, db, None)
     lines = [f"Now: {board['batting_team']} batting in innings {board['innings']}, score {board['score']} "
@@ -51,15 +51,29 @@ def build_context(db: Session, match_id: str) -> str:
                                              for b in inn["bowling"]))
         lines.append("Runs per over (last 5): " + ", ".join(f"over {o['over']}: {o['runs']}" for o in inn["runs_per_over"][-5:]))
     lines.append("Recent balls (newest first): " + " | ".join(board["last_six"]))
+    return "\n".join(lines), board, stats
 
-    from app.models.match import Team
-    match = db.scalar(select(Match).where(Match.public_id == match_id))
-    a, b = db.get(Team, match.team_a_id), db.get(Team, match.team_b_id)
-    lines.append(f"Teams playing: {a.name} vs {b.name}.")
-    if board["result"]:
-        lines.append(f"Result: {board['result']}.")
 
-    return "\n".join(lines)
+def rule_answer(question: str, board: dict, stats: dict) -> str | None:
+    """Plain answers to common questions, used when the AI is off or its answer cannot be trusted."""
+    q, team = question.lower(), board["batting_team"]
+    summary = (stats.get(board["innings"]) or {}).get("summary", {})
+    if board["target"] and any(w in q for w in ("required", "need", "to win", "target", "chase")):
+        return (f"{team} need {board['runs_required']} runs from {board['balls_remaining']} balls "
+                f"to reach the target of {board['target']}. Required rate: {board['rrr']}.")
+    if any(w in q for w in ("top scorer", "highest", "most runs", "best bat")) and summary.get("highest_scorer"):
+        top = summary["highest_scorer"]
+        return f"{top['name']} is the top scorer with {top['runs']} runs."
+    if any(w in q for w in ("bowling best", "best bowler", "most wickets", "wickets")) and summary.get("best_bowler"):
+        best = summary["best_bowler"]
+        return f"{best['name']} is bowling best: {best['wickets']} wickets for {best['runs']} runs."
+    if "partnership" in q:
+        return f"The current partnership is {board['partnership']} runs."
+    if "run rate" in q or "crr" in q:
+        return f"The current run rate is {board['crr']}."
+    if "score" in q or "overs" in q:
+        return f"{team} are {board['score']} after {board['overs']} overs."
+    return None
 
 
 @router.post("/api/matches/{match_id}/ask")
@@ -69,12 +83,17 @@ def ask(match_id: str, body: AskIn, user: User = Depends(current_user), db: Sess
         raise fail(422, "empty_question", "Please type a question.")
     if not allow(user.id, limit=5, window=60, bucket="ai"):
         raise fail(429, "rate_limited", "Please wait a moment before asking again.")
-    context = build_context(db, match_id)
+    context, board, stats = build_context(db, match_id)
     answer = ai_service.complete(ASK_SYSTEM, f"MATCH DATA:\n{context}\n\n<question>{question}</question>",
                                  max_tokens=200, timeout=10)
+    if answer and not ai_service.grounded(answer, f"{context} {question}"):
+        answer = None  # the model used a number that is not in the match data
+    source = "ai"
     if not answer:
-        raise fail(503, "ai_unavailable", "The assistant is unavailable right now. Please try again soon.")
-    return {"answer": answer, "match_id": match_id}
+        answer, source = rule_answer(question, board, stats), "rules"
+    if not answer:
+        raise fail(503, "ai_unavailable", "I can't answer that right now. Try asking about the score, top scorer or runs needed.")
+    return {"answer": answer, "match_id": match_id, "source": source}
 
 
 @router.get("/api/matches/{match_id}/summary")
