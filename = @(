@@ -1,0 +1,23 @@
+warning: in the working copy of '.\backend\app\api\chat.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.\step-3a-staging\backend\app\api\chat.py', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git "a/.\\backend\\app\\api\\chat.py" "b/.\\step-3a-staging\\backend\\app\\api\\chat.py"[m
+[1mindex ddf845f..eabaea1 100644[m
+[1m--- "a/.\\backend\\app\\api\\chat.py"[m
+[1m+++ "b/.\\step-3a-staging\\backend\\app\\api\\chat.py"[m
+[36m@@ -10,6 +10,7 @@[m [mfrom app.db.database import get_db[m
+ from app.models.chat import ChatMessage, ModerationLog[m
+ from app.models.match import Match[m
+ from app.models.user import User[m
+[32m+[m[32mfrom app.services.ai_service import moderate as ai_moderate[m
+ from app.services.events import add_event[m
+ from app.services.moderation import check, clean[m
+ from app.services.redis_service import allow, publish[m
+[36m@@ -43,6 +44,8 @@[m [mdef send(match_id: str, body: ChatIn, user: User = Depends(current_user), db: Se[m
+     if not allow(user.id):[m
+         raise fail(429, "rate_limited", "You are sending messages too fast. Please slow down.")[m
+     approved, reason = check(text)[m
+[32m+[m[32m    if approved:[m
+[32m+[m[32m        approved, reason = ai_moderate(text)  # second opinion; skipped if AI is down[m
+     if not approved:[m
+         db.add(ModerationLog(user_id=user.id, message=text, moderation_result="rejected", reason=reason))[m
+         db.commit()[m
