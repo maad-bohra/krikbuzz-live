@@ -1,5 +1,6 @@
 import logging
 import random
+from types import SimpleNamespace
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -14,8 +15,10 @@ from app.services.scoring import InningsState, Outcome
 log = logging.getLogger(__name__)
 
 SQUADS = {
-    ("Jaipur Royals XI", "JAI"): "Arjun,Kabir,Vivaan,Rohan,Ishaan,Dev,Aman,Zaid,Nikhil,Sahil,Yash",
-    ("Mumbai Meteors", "MUM"): "Aditya,Reyansh,Farhan,Karan,Neel,Om,Pranav,Imran,Tarun,Varun,Harsh",
+    ("India", "IND"): "Abhishek Sharma,Sanju Samson,Suryakumar Yadav,Tilak Varma,Hardik Pandya,Shivam Dube,"
+                      "Axar Patel,Kuldeep Yadav,Arshdeep Singh,Jasprit Bumrah,Varun Chakaravarthy",
+    ("Australia", "AUS"): "Travis Head,Mitchell Marsh,Josh Inglis,Cameron Green,Tim David,Glenn Maxwell,"
+                          "Marcus Stoinis,Pat Cummins,Adam Zampa,Josh Hazlewood,Nathan Ellis",
 }
 
 
@@ -35,9 +38,15 @@ def ensure_demo(db: Session) -> None:
     db.commit()
 
 
-def squad(db: Session, team_id: int) -> list[Player]:
-    query = select(Player).where(Player.team_id == team_id).order_by(Player.batting_order)
-    return list(db.scalars(query))
+_squads: dict[int, list] = {}
+
+
+def squad(db: Session, team_id: int) -> list:
+    """Squads never change, so each one is read from the database once per process."""
+    if team_id not in _squads:
+        rows = db.scalars(select(Player).where(Player.team_id == team_id).order_by(Player.batting_order))
+        _squads[team_id] = [SimpleNamespace(id=p.id, name=p.name) for p in rows]
+    return _squads[team_id]
 
 
 def load_state(db: Session, match: Match, instance: MatchInstance, innings: Innings) -> InningsState:
@@ -68,10 +77,10 @@ def runs_in_over(db: Session, innings_id: int, over: int) -> int:
                      .where(Delivery.innings_id == innings_id, Delivery.over_number == over))
 
 
-def tick(db: Session) -> list[dict]:
+def tick(db: Session, public_id: str = "demo") -> list[dict]:
     """Advance the demo match one step. Returns the saved events, to publish after commit."""
     events: list[dict] = []
-    match = db.scalar(select(Match).where(Match.public_id == "demo").with_for_update())
+    match = db.scalar(select(Match).where(Match.public_id == public_id).with_for_update())
     if match is None or match.status != "live":
         db.rollback()
         return events

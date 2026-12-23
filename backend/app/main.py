@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -7,10 +8,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import admin, auth, health, matches, stats, predictions, leaderboard, chat, matchlist, ai
+from app.api import admin, auth, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops
 from app.core.config import settings
 from app.websockets import routes as ws_routes
 from app.websockets.manager import redis_listener
+from app.workers.simulator_worker import run as run_simulator
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -18,7 +20,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     listener = asyncio.create_task(redis_listener())
+    stop = threading.Event()
+    if settings.run_simulator:  # one always-on service can serve the API and bowl the balls
+        threading.Thread(target=run_simulator, args=(stop,), daemon=True, name="simulator").start()
     yield
+    stop.set()
     listener.cancel()
 
 
@@ -47,5 +53,5 @@ async def validation_error(_: Request, exc: RequestValidationError):
     return JSONResponse({"error": "invalid_request", "message": message}, status_code=422)
 
 
-for module in (auth, admin, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, ws_routes):
+for module in (auth, admin, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops, ws_routes):
     app.include_router(module.router)

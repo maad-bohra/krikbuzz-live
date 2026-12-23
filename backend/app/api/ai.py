@@ -51,6 +51,14 @@ def build_context(db: Session, match_id: str) -> str:
                                              for b in inn["bowling"]))
         lines.append("Runs per over (last 5): " + ", ".join(f"over {o['over']}: {o['runs']}" for o in inn["runs_per_over"][-5:]))
     lines.append("Recent balls (newest first): " + " | ".join(board["last_six"]))
+
+    from app.models.match import Team
+    match = db.scalar(select(Match).where(Match.public_id == match_id))
+    a, b = db.get(Team, match.team_a_id), db.get(Team, match.team_b_id)
+    lines.append(f"Teams playing: {a.name} vs {b.name}.")
+    if board["result"]:
+        lines.append(f"Result: {board['result']}.")
+
     return "\n".join(lines)
 
 

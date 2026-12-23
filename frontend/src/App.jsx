@@ -2,6 +2,8 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/common/Layout.jsx";
 import ProtectedRoute from "./components/common/ProtectedRoute.jsx";
 import Home from "./pages/Home.jsx";
+import AdminDashboard from "./pages/AdminDashboard.jsx";
+import AdminRoute from "./components/common/AdminRoute.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
 import LiveMatch from "./pages/LiveMatch.jsx";
 import Login from "./pages/Login.jsx";
@@ -23,6 +25,9 @@ export default function App() {
           <Route path="/statistics" element={<Statistics />} />
           <Route path="/predictions" element={<Predictions />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

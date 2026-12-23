@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.db.database import SessionLocal
 from app.models.ai import AISummary
 from app.models.match import Innings, Match, Team
@@ -28,7 +29,8 @@ def schedule(events: list[dict]) -> None:
     """Called after events are published. Only big moments get AI: wickets, boundaries, innings ends."""
     for event in events:
         data = event["data"]
-        if event["type"] == "ball_update" and (data["wicket"] or data["runs"] >= 4):
+        if event["type"] == "ball_update" and (
+                settings.ai_commentary_mode == "all" or data["wicket"] or data["runs"] >= 4):
             job = commentary_job
         elif event["type"] in ("innings_completed", "match_completed"):
             job = summary_job
@@ -61,7 +63,7 @@ def commentary_job(event: dict) -> None:
     if not client.set(f"ai:comm:{event['match_id']}:{event['sequence']}", 1, nx=True, ex=3600):
         return  # already generated for this ball
     facts = (f"Ball {d['over']}.{d['ball']}. Bowler: {d['bowler']}. Batter: {d['batter']}. "
-             f"Runs on the ball: {d['runs']}. Wicket: {'yes' if d['wicket'] else 'no'}. "
+             f"Runs on the ball: {d['runs']}. Extra: {d['extra'] or 'none'}. Wicket: {'yes' if d['wicket'] else 'no'}. "
              f"Score after the ball: {d['total_runs']}/{d['total_wickets']} after {d['overs']} overs.")
     text = ai_service.complete(COMMENTARY_SYSTEM, facts, max_tokens=80, timeout=6)
     if text and ai_service.grounded(text, facts):

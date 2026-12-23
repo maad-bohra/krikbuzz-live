@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: python
+    rootDir: backend
+    plan: starter            # always on; a sleeping free instance would stop the simulator
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: REDIS_URL, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: GROQ_API_KEY, sync: false }
+      - { key: JWT_SECRET_KEY, generateValue: true }
+      - { key: JWT_ALGORITHM, value: HS256 }
+      - { key: ACCESS_TOKEN_EXPIRE_MINUTES, value: "60" }
+      - { key: GROQ_MODEL, value: openai/gpt-oss-20b }
+      - { key: AI_COMMENTARY_MODE, value: important }
+      - { key: ENVIRONMENT, value: production }
+      - { key: RUN_SIMULATOR, value: "true" }
+      - { key: SIMULATOR_INTERVAL, value: "3" }
