@@ -1,0 +1,51 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api import admin, auth, health, matches, stats, predictions, leaderboard, chat, matchlist, ai
+from app.core.config import settings
+from app.websockets import routes as ws_routes
+from app.websockets.manager import redis_listener
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    listener = asyncio.create_task(redis_listener())
+    yield
+    listener.cancel()
+
+
+app = FastAPI(title="Krikbuzz Live API", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list({settings.frontend_url, "http://localhost:5173"}),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(HTTPException)
+async def http_error(_: Request, exc: HTTPException):
+    detail = exc.detail
+    if not isinstance(detail, dict):
+        detail = {"error": "request_failed", "message": str(detail)}
+    return JSONResponse(detail, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError):
+    first = exc.errors()[0]
+    message = f"{first['loc'][-1]}: {first['msg']}"
+    return JSONResponse({"error": "invalid_request", "message": message}, status_code=422)
+
+
+for module in (auth, admin, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, ws_routes):
+    app.include_router(module.router)
