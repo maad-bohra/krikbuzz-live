@@ -18,7 +18,7 @@ A real-time cricket match centre. A backend simulator bowls a T20 match ball by 
 | Role | Email | Password |
 |---|---|---|
 | Fan | `demo.fan@krikbuzz.dev` | `FanDemo2026` |
-| Admin | `demo.admin@krikbuzz.dev` | `AdminDemo2026` |
+
 
 Created by `python -m app.seed_demo_users` (see `DEPLOY.md`). Anyone who registers gets the fan role. Admin role can only be given by an existing admin or with `python -m app.make_admin`.
 
