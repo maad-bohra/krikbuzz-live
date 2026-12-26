@@ -17,6 +17,7 @@ export default function AdminDashboard() {
   const chat = usePolled("/admin/chat/recent", 5000);
   const moderation = usePolled("/admin/moderation", 10000);
   const [message, setMessage] = useState("");
+  const [created, setCreated] = useState(null);  // result of the last "Create match" click, shown beside the form
   const [form, setForm] = useState({ team_a_name: "", team_a_abbr: "", team_b_name: "", team_b_abbr: "" });
 
   const act = async (request, ...refresh) => {
@@ -64,11 +65,25 @@ export default function AdminDashboard() {
             </span>])} />
         )}
         <form className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3 shadow-sm"
-          onSubmit={(e) => { e.preventDefault(); act(() => api.post("/admin/matches", form), matches); }}>
-          {[["team_a_name", "Team A name"], ["team_a_abbr", "Abbr"], ["team_b_name", "Team B name"], ["team_b_abbr", "Abbr"]].map(([k, label]) => (
-            <input key={k} required placeholder={label} value={form[k]} onChange={set(k)} className="rounded border px-2 py-1 text-sm" />
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setCreated(null);
+            try {
+              const res = await api.post("/admin/matches", form);
+              setCreated({ ok: true, text: `Created match ${res.data.match_id}. It is scheduled: press start in the table above to begin it.` });
+              setForm({ team_a_name: "", team_a_abbr: "", team_b_name: "", team_b_abbr: "" });
+              matches.reload();
+            } catch (err) {
+              setCreated({ ok: false, text: errorMessage(err) });
+            }
+          }}>
+          {[["team_a_name", "Team A name", 2, 60], ["team_a_abbr", "Short code (2-5 letters)", 2, 5],
+            ["team_b_name", "Team B name", 2, 60], ["team_b_abbr", "Short code (2-5 letters)", 2, 5]].map(([k, label, min, max]) => (
+            <input key={k} required minLength={min} maxLength={max} aria-label={label} placeholder={label} value={form[k]}
+              onChange={set(k)} className="rounded border px-2 py-1 text-sm" />
           ))}
           <button className="col-span-2 rounded bg-blue-950 py-1.5 text-sm text-white">Create match</button>
+          {created && <p role={created.ok ? "status" : "alert"} className={`col-span-2 text-sm ${created.ok ? "text-green-700" : "text-red-700"}`}>{created.text}</p>}
         </form>
       </Section>
 
