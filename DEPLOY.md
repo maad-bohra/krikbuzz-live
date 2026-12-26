@@ -24,3 +24,13 @@ If the build fails on Python, add the environment variable `PYTHON_VERSION` on R
   time; the match then carries on from the database. Check Render's current terms and limits before relying on this.
 - Free instances are small, so run the load test on your live link and read the latency numbers before the demo.
 - To go always-on later, change `plan: free` to `plan: starter` and remove the monitor.
+
+## Demo accounts for judges
+Run once against your live database (the value stays in that terminal window only):
+```powershell
+cd backend
+$env:DATABASE_URL = "<your Neon connection string>"
+python -m app.seed_demo_users
+Remove-Item Env:DATABASE_URL
+```
+This creates `demo_fan` and `demo_admin`, with the passwords listed in the README. Use passwords you use nowhere else, and change them in `app/seed_demo_users.py` if you prefer.

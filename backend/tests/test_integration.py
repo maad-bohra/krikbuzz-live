@@ -173,3 +173,16 @@ def test_single_instance_broadcast_reaches_a_connected_fan(world, monkeypatch):
             redis_service.publish([event])  # what the simulator thread does after saving a ball
             assert ws.receive_json() == event
     assert redis_service.local_broadcast is None  # cleaned up on shutdown
+
+
+def test_match_detail_and_http_event_replay(world):
+    world.tick(10)
+    detail = world.client.get("/api/matches/demo").json()
+    assert (detail["id"], detail["format"], detail["overs_limit"]) == ("demo", "T20", 20)
+    assert len(detail["teams"]) == 2 and detail["current_instance"]["status"] == "live"
+    page = world.client.get("/api/matches/demo/events?since=3&limit=4").json()
+    assert [e["sequence"] for e in page["items"]] == [4, 5, 6, 7]
+    assert {"type", "match_id", "match_instance_id", "sequence", "timestamp", "data"} == set(page["items"][0])
+    assert page["last_sequence"] == last_sequence(world)
+    assert world.client.get("/api/matches/nope").status_code == 404
+    assert world.client.get("/api/matches/nope/events").status_code == 404
