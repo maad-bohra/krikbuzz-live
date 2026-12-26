@@ -3,7 +3,7 @@ services:
     name: krikbuzz-api
     runtime: python
     rootDir: backend
-    plan: starter            # always on; a sleeping free instance would stop the simulator
+    plan: free               # sleeps after 15 idle minutes, so add a keep-alive ping (DEPLOY.md). Use starter to stay on.
     buildCommand: pip install -r requirements.txt
     startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
@@ -19,4 +19,5 @@ services:
       - { key: AI_COMMENTARY_MODE, value: important }
       - { key: ENVIRONMENT, value: production }
       - { key: RUN_SIMULATOR, value: "true" }
+      - { key: SINGLE_INSTANCE, value: "true" }
       - { key: SIMULATOR_INTERVAL, value: "3" }

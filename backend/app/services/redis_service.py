@@ -9,9 +9,15 @@ log = logging.getLogger(__name__)
 client = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
 
 
+local_broadcast = None  # set at startup when the API and simulator share one process
+
+
 def publish(events: list[dict]) -> None:
     """Send saved events to every API server. A miss is repaired by the client's replay."""
     for event in events:
+        if local_broadcast is not None:  # one process: hand it straight to the connected fans
+            local_broadcast(event)
+            continue
         try:
             client.publish(f"match:{event['match_id']}", json.dumps(event))
         except redis.RedisError:

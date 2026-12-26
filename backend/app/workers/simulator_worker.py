@@ -1,5 +1,4 @@
 """Standalone: python -m app.workers.simulator_worker. Or set RUN_SIMULATOR=true to run inside the API."""
-import json
 import logging
 import threading
 
@@ -11,13 +10,15 @@ from app.db.database import SessionLocal
 from app.models.match import Match
 from app.services.ai_tasks import schedule
 from app.services.push_tasks import notify
+from app.services.redis_service import publish
 from app.services.simulator import ensure_demo, tick
 
 log = logging.getLogger(__name__)
 
 
 def run(stop: threading.Event) -> None:
-    client = redis.Redis.from_url(settings.redis_url)
+    # With several servers, a Redis lock makes sure only one of them bowls.
+    client = None if settings.single_instance else redis.Redis.from_url(settings.redis_url)
     locks: dict = {}
     with SessionLocal() as db:
         ensure_demo(db)
@@ -32,15 +33,16 @@ def run(stop: threading.Event) -> None:
                 live = []
             for match_id in live:  # paused, stopped and scheduled matches are skipped
                 try:
-                    lock = locks.setdefault(match_id, client.lock(f"lock:sim:{match_id}", timeout=15))
-                    if lock.owned() or lock.acquire(blocking=False):
+                    if client is not None:
+                        lock = locks.setdefault(match_id, client.lock(f"lock:sim:{match_id}", timeout=15))
+                        if not (lock.owned() or lock.acquire(blocking=False)):
+                            continue
                         lock.reacquire()  # only the lock owner bowls, even with several servers
-                        with SessionLocal() as db:
-                            events = tick(db, match_id)  # saved and committed first
-                        for event in events:             # then broadcast
-                            client.publish(f"match:{event['match_id']}", json.dumps(event))
-                        schedule(events)  # AI runs in the background and never delays the next ball
-                        notify(events)    # so do wicket notifications
+                    with SessionLocal() as db:
+                        events = tick(db, match_id)  # saved and committed first
+                    publish(events)       # then broadcast
+                    schedule(events)      # AI runs in the background and never delays the next ball
+                    notify(events)        # so do wicket notifications
                 except Exception:
                     log.exception("Simulator step failed for %s", match_id)
             stop.wait(settings.simulator_interval)

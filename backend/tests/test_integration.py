@@ -1,11 +1,16 @@
 """Whole-system tests: the real simulator writes to a database and the real API reads it back."""
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from datetime import datetime, timezone
 
+from app.core.config import settings
+from app.main import app
 from app.models.event import MatchEvent
+from app.services import redis_service
 from app.models.match import Match, MatchInstance
+from app.models.user import User
 
 SCOREBOARD_KEYS = {"match_instance_id", "status", "innings", "batting_team", "score", "overs", "crr", "target",
                    "runs_required", "balls_remaining", "rrr", "striker", "non_striker", "bowler",
@@ -120,3 +125,51 @@ def test_websocket_replay_snapshot_and_unknown_match(world):
 
     with world.client.websocket_connect("/ws/matches/nope") as ws:
         assert ws.receive_json()["type"] == "error"
+
+
+
+def last_sequence(world):
+    with world.session() as db:
+        return db.scalar(select(Match.last_sequence))
+
+
+def test_chat_travels_as_sequenced_events(world, monkeypatch):
+    monkeypatch.setattr("app.api.chat.allow", lambda user_id: True)
+    monkeypatch.setattr("app.api.chat.publish", lambda events: None)
+    world.tick(3)
+    fan, boss = world.account("asha"), world.account("boss")
+    with world.session() as db:
+        db.query(User).filter_by(username="boss").update({"role": "admin"})
+        db.commit()
+
+    sent = world.client.post("/api/matches/demo/chat", json={"message": "What a chase this is"}, headers=fan)
+    assert sent.status_code == 201
+    posted, before = sent.json(), last_sequence(world)
+    with world.client.websocket_connect(f"/ws/matches/demo?since={before - 1}") as ws:
+        event = ws.receive_json()
+    assert (event["type"], event["sequence"], event["data"]) == ("chat_message", before, posted)
+    assert posted["user"] == "asha" and posted["message"] == "What a chase this is"
+
+    rude = world.client.post("/api/matches/demo/chat", json={"message": "you idiot"}, headers=fan)
+    assert rude.status_code == 422 and last_sequence(world) == before  # a blocked message is never broadcast
+
+    assert world.client.delete(f"/api/admin/chat/{posted['id']}", headers=fan).status_code == 403
+    assert world.client.delete(f"/api/admin/chat/{posted['id']}", headers=boss).status_code == 204
+    with world.client.websocket_connect(f"/ws/matches/demo?since={before}") as ws:
+        removal = ws.receive_json()
+    assert (removal["type"], removal["data"]) == ("chat_message_deleted", {"id": posted["id"]})
+    assert world.client.get("/api/matches/demo/chat").json()["items"] == []
+
+
+def test_single_instance_broadcast_reaches_a_connected_fan(world, monkeypatch):
+    monkeypatch.setattr(settings, "single_instance", True)
+    world.tick(3)
+    last = last_sequence(world)
+    event = {"type": "chat_message", "match_id": "demo", "match_instance_id": 1, "sequence": last + 1,
+             "timestamp": "2026-12-26T10:00:00+00:00", "data": {"id": 1, "user": "asha", "message": "hi", "created_at": "x"}}
+    with TestClient(app) as client:  # runs the real start-up code
+        with client.websocket_connect("/ws/matches/demo") as ws:
+            assert ws.receive_json()["type"] == "match_snapshot"
+            redis_service.publish([event])  # what the simulator thread does after saving a ball
+            assert ws.receive_json() == event
+    assert redis_service.local_broadcast is None  # cleaned up on shutdown

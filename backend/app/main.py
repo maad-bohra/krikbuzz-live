@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from app.api import admin, auth, health, matches, stats, predictions, leaderboard, chat, matchlist, ai, admin_ops, push
 from app.core.config import settings
 from app.websockets import routes as ws_routes
-from app.websockets.manager import redis_listener
+from app.services import redis_service
+from app.websockets.manager import manager, redis_listener
 from app.workers.simulator_worker import run as run_simulator
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -19,13 +20,26 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    listener = asyncio.create_task(redis_listener())
-    stop = threading.Event()
+    stop, listener = threading.Event(), None
+    if settings.single_instance:  # no Redis in the middle: events go straight to this server's fans
+        loop = asyncio.get_running_loop()
+
+        def broadcast(event: dict) -> None:
+            try:
+                loop.call_soon_threadsafe(manager.publish_local, event["match_id"], event)
+            except RuntimeError:  # the server is shutting down
+                pass
+
+        redis_service.local_broadcast = broadcast
+    else:
+        listener = asyncio.create_task(redis_listener())
     if settings.run_simulator:  # one always-on service can serve the API and bowl the balls
         threading.Thread(target=run_simulator, args=(stop,), daemon=True, name="simulator").start()
     yield
     stop.set()
-    listener.cancel()
+    redis_service.local_broadcast = None
+    if listener:
+        listener.cancel()
 
 
 app = FastAPI(title="Krikbuzz Live API", lifespan=lifespan)

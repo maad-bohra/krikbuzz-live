@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     ai_commentary_mode: str = "important"  # "important" = wickets and boundaries, "all" = every ball
     run_simulator: bool = False  # true runs the simulator inside the API process
     simulator_interval: float = 3.0
+    single_instance: bool = False  # true: one process does everything, so skip Redis locks and pub/sub
     vapid_public_key: str = ""  # both empty means push notifications are off
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:admin@example.com"

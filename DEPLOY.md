@@ -15,3 +15,12 @@
 6. **Load test.** `python loadtest/ws_load_test.py --url wss://<your-service>.onrender.com/ws/matches/demo --clients 50 --duration 120`
 
 If the build fails on Python, add the environment variable `PYTHON_VERSION` on Render (for example `3.13.5`).
+
+## Free hosting setup (no paid plan)
+- `render.yaml` uses Render's **free** plan, and `SINGLE_INSTANCE=true` makes the app run the simulator and the live feed in one process, so almost no Upstash commands are used.
+- A free Render service sleeps after 15 minutes without traffic, which would stop the match. Add a free uptime monitor
+  (for example UptimeRobot, or cron-job.org) that opens `https://<your-service>.onrender.com/api/health` every 5 minutes.
+  One free service running all month fits inside Render's 750 free hours. Render may also restart a free service at any
+  time; the match then carries on from the database. Check Render's current terms and limits before relying on this.
+- Free instances are small, so run the load test on your live link and read the latency numbers before the demo.
+- To go always-on later, change `plan: free` to `plan: starter` and remove the monitor.
