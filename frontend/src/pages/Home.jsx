@@ -1,33 +1,45 @@
 import { Link } from "react-router-dom";
 import { usePolled } from "../hooks/usePolled.js";
 
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
+
 export default function Home() {
   const { data, error } = usePolled("/matches", 5000);
-  if (error && !data) return <p className="p-6 text-center text-red-600">{error}</p>;
-  if (!data) return <div className="mx-auto mt-4 h-40 max-w-2xl animate-pulse rounded-2xl bg-slate-200" />;
+  const live = data?.live.find((m) => m.scoreboard);
+  const board = live?.scoreboard;
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-4">
-      <h1 className="text-2xl font-extrabold text-blue-950">Krikbuzz Live</h1>
-      {data.live.length === 0 && <p className="text-slate-500">No matches yet.</p>}
-      {data.live.map((m) => (
-        <section key={m.id} className="rounded-2xl bg-blue-950 p-5 text-white shadow">
-          <p className="text-xs font-semibold tracking-wide text-green-400">● {m.status.toUpperCase()} · {m.format}</p>
-          {m.scoreboard ? (
+    <main>
+      <section className="bg-pitch text-white">
+        <div className="mx-auto max-w-5xl px-5 pb-14 pt-12">
+          {!data && !error && <div className="h-64 animate-pulse rounded bg-white/10" />}
+          {error && !data && <p role="alert">Could not load the match. Check that the server is running.</p>}
+          {data && !board && <p className="text-xl font-semibold">No match is live right now.</p>}
+          {board && (
             <>
-              <p className="mt-1 text-3xl font-extrabold">{m.scoreboard.batting_team} {m.scoreboard.score}</p>
-              <p className="text-blue-200">{m.scoreboard.overs} overs · innings {m.scoreboard.innings}
-                {m.scoreboard.target && ` · target ${m.scoreboard.target}`}</p>
+              <p className="text-sm text-white/70">T20 match, {live.status === "live" ? "live now" : live.status}</p>
+              <h1 className="mt-4 text-3xl font-bold">{board.batting_team}</h1>
+              <p className="display mt-1 text-[7rem] leading-[0.85] text-gold md:text-[11rem]">{board.score}</p>
+              <p className="mt-5 text-white/70">
+                {board.overs} overs, innings {board.innings}{board.target ? `, chasing ${board.target}` : ""}
+              </p>
+              <Link to="/live" className="mt-8 inline-block rounded bg-gold px-5 py-3 font-semibold text-ink">Watch ball by ball</Link>
             </>
-          ) : <p className="mt-1">Starting soon…</p>}
-          <Link to="/live" className="mt-3 inline-block rounded-lg bg-orange-500 px-4 py-2 font-semibold">View match</Link>
-        </section>
-      ))}
-      <h2 className="font-semibold">Recent results</h2>
-      {data.recent.length === 0 && <p className="text-sm text-slate-500">No finished matches yet.</p>}
-      <ul className="space-y-2">
-        {data.recent.map((r) => <li key={r.id} className="rounded-lg bg-white p-3 text-sm shadow-sm">{r.result}</li>)}
-      </ul>
+          )}
+        </div>
+      </section>
+      <section className="mx-auto max-w-5xl px-5 py-10">
+        <h2 className="border-b-2 border-ink pb-3 text-xl font-bold">Recent results</h2>
+        {data?.recent.length === 0 && <p className="py-5 text-fade">No finished matches yet. Results appear here when a match ends.</p>}
+        <ul>
+          {data?.recent.map((r) => (
+            <li key={r.id} className="flex justify-between gap-4 border-b border-line py-4">
+              <span className="font-semibold">{r.result}</span>
+              <span className="text-sm text-fade">{day(r.completed_at)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

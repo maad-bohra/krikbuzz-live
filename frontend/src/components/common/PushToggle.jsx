@@ -43,9 +43,11 @@ export default function PushToggle() {
   };
 
   if (state === "loading" || state === "unavailable") return null;
-  const label = { on: "🔔 Wicket alerts on", off: "🔕 Wicket alerts", blocked: "Alerts blocked in browser" }[state];
+  const label = { on: "Wicket alerts on", off: "Turn on wicket alerts", blocked: "Alerts blocked" }[state];
   return (
     <button onClick={state === "on" ? disable : enable} disabled={state === "blocked"}
-      className="ml-auto rounded-full border px-3 py-1 text-xs disabled:opacity-50">{label}</button>
+      className="whitespace-nowrap rounded border border-white/40 px-3 py-1 text-xs font-medium text-white disabled:opacity-50">
+      {label}
+    </button>
   );
 }

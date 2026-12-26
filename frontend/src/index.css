@@ -1,1 +1,28 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --color-pitch: #12392a;
+  --color-paper: #f7f8f6;
+  --color-ink: #121612;
+  --color-gold: #ffd23f;
+  --color-line: #d9ded9;
+  --color-fade: #5a665f;
+  --color-boundary: #1d5fbf;
+  --color-six: #6d3a9c;
+  --color-wicket: #b4232a;
+  --color-highlight: #f9efc8;
+}
+
+body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); }
+
+/* Condensed face for scores and headlines, extended face for the wordmark (Archivo's width axis). */
+.display { font-stretch: 62%; font-weight: 800; letter-spacing: -0.01em; }
+.wordmark { font-stretch: 125%; font-weight: 800; }
+
+:focus-visible { outline: 3px solid var(--color-boundary); outline-offset: 2px; }
+/* A new AI comment glows gold, then settles. */
+@keyframes flash { from { background-color: var(--color-gold); } to { background-color: transparent; } }
+.flash { animation: flash 2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

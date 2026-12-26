@@ -45,29 +45,31 @@ export default function ChatPanel({ live, removed }) {
   };
 
   return (
-    <section className="mt-6 rounded-2xl bg-white p-3 shadow-sm">
-      <h2 className="mb-2 font-semibold">Fan chat</h2>
-      <div ref={box} className="h-64 space-y-1 overflow-y-auto text-sm"
+    <div className="pt-5">
+      <div ref={box} className="h-80 space-y-4 overflow-y-auto pr-1"
         onScroll={(e) => { const el = e.target; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
-        {older && <button onClick={() => { stick.current = false; load(older); }} className="text-xs text-blue-800">Load older messages</button>}
-        {messages.length === 0 && <p className="text-slate-500">No messages yet. Say hello!</p>}
+        {older && <button onClick={() => { stick.current = false; load(older); }} className="text-sm underline">Load older messages</button>}
+        {messages.length === 0 && <p className="text-fade">No messages yet. Say something about the match.</p>}
         {messages.map((m) => (
-          <p key={m.id} className="group">
-            <span className="text-xs text-slate-400">{time(m.created_at)} </span>
-            <b>{m.user}</b>: {m.message}
-            {user.role === "admin" && (
-              <button aria-label="Remove message" className="ml-2 text-red-600 opacity-60"
-                onClick={() => api.delete(`/admin/chat/${m.id}`).catch((err) => setError(errorMessage(err)))}>✕</button>
-            )}
-          </p>
+          <div key={m.id}>
+            <p className="text-sm">
+              <b className={`text-base ${m.user === user.username ? "text-boundary" : ""}`}>{m.user}</b>
+              <span className="ml-2 text-fade">{time(m.created_at)}</span>
+              {user.role === "admin" && (
+                <button className="ml-2 text-wicket underline"
+                  onClick={() => api.delete(`/admin/chat/${m.id}`).catch((err) => setError(errorMessage(err)))}>Remove</button>
+              )}
+            </p>
+            <p>{m.message}</p>
+          </div>
         ))}
       </div>
-      <form onSubmit={send} className="mt-2 flex gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500}
-          placeholder="Type a message" className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
-        <button className="rounded-lg bg-blue-950 px-4 text-white">Send</button>
+      <form onSubmit={send} className="mt-4 flex gap-3">
+        <input aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} maxLength={500}
+          placeholder="Type a message" className="h-11 min-w-0 flex-1 rounded border border-line bg-white px-3" />
+        <button className="h-11 rounded bg-pitch px-5 font-semibold text-white">Send</button>
       </form>
-      {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
-    </section>
+      {error && <p role="alert" className="mt-2 text-sm text-wicket">{error}</p>}
+    </div>
   );
 }

@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
+from app.models.event import MatchEvent
 from app.models.match import Delivery, Innings, Match, Player
 from app.services.statistics import compute
 
@@ -53,7 +54,14 @@ def deliveries(match_id: str, before: int | None = None, limit: int = Query(30, 
     if before:
         query = query.where(Delivery.sequence_number < before)
     rows = db.scalars(query.order_by(Delivery.sequence_number.desc()).limit(limit)).all()
+    ai: dict = {}
+    if rows:  # AI comments are saved as events that point back at their ball
+        found = db.scalars(select(MatchEvent).where(
+            MatchEvent.match_id == match.id, MatchEvent.event_type == "ai_commentary",
+            MatchEvent.sequence_number > min(d.sequence_number for d in rows)))
+        ai = {e.payload["for_sequence"]: e.payload["text"] for e in found}
     return {"items": [{"sequence": d.sequence_number, "over": d.over_number, "ball": d.delivery_number,
                        "runs": d.batter_runs + d.extra_runs, "wicket": d.wicket,
-                       "extra": d.extra_type, "commentary": d.commentary} for d in rows],
+                       "extra": d.extra_type, "commentary": d.commentary,
+                       "ai": ai.get(d.sequence_number)} for d in rows],
             "next_before": rows[-1].sequence_number if len(rows) == limit else None}

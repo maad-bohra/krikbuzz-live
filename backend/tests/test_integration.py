@@ -2,6 +2,8 @@
 import pytest
 from sqlalchemy import select
 
+from datetime import datetime, timezone
+
 from app.models.event import MatchEvent
 from app.models.match import Match, MatchInstance
 
@@ -48,6 +50,18 @@ def test_api_contracts(world):
     assert {"sequence", "over", "ball", "runs", "wicket", "extra", "commentary"} <= set(first["items"][0])
     second = world.client.get(f"/api/matches/demo/deliveries?limit=30&before={first['next_before']}").json()
     assert max(i["sequence"] for i in second["items"]) < min(i["sequence"] for i in first["items"])
+
+    with world.session() as db:  # an AI comment is saved as an event pointing at its ball
+        match = db.scalar(select(Match))
+        target = first["items"][3]["sequence"]
+        match.last_sequence += 1
+        db.add(MatchEvent(match_id=match.id, match_instance_id=1, sequence_number=match.last_sequence,
+                          event_type="ai_commentary", payload={"for_sequence": target, "text": "What a shot"},
+                          created_at=datetime.now(timezone.utc)))
+        db.commit()
+    again = world.client.get("/api/matches/demo/deliveries?limit=30").json()["items"]
+    assert {i["sequence"]: i["ai"] for i in again}[target] == "What a shot"
+    assert sum(1 for i in again if i["ai"]) == 1
 
     stats = world.client.get("/api/matches/demo/statistics").json()["innings"][0]
     assert stats["runs_per_over"][-1]["cumulative"] == stats["total"]["runs"]

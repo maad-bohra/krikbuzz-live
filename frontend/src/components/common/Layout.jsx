@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import PushToggle from "./PushToggle.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
+import PushToggle from "./PushToggle.jsx";
 
-const link = ({ isActive }) =>
-  `rounded-full px-3 py-1 text-sm ${isActive ? "bg-blue-950 text-white" : "text-blue-950"}`;
+const LINKS = [["/", "Home"], ["/live", "Live"], ["/scorecard", "Scorecard"], ["/statistics", "Statistics"],
+  ["/predictions", "Predictions"], ["/leaderboard", "Leaderboard"]];
+
+const tab = ({ isActive }) =>
+  `whitespace-nowrap border-b-[3px] pb-2 text-[15px] font-semibold ${isActive ? "border-gold text-white" : "border-transparent text-white/70 hover:text-white"}`;
 
 export default function Layout() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [offline, setOffline] = useState(!navigator.onLine);
   useEffect(() => {
     const sync = () => setOffline(!navigator.onLine);
@@ -15,19 +18,26 @@ export default function Layout() {
     window.addEventListener("offline", sync);
     return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
   }, []);
+
   return (
     <>
-      <nav className="mx-auto flex max-w-2xl flex-wrap gap-2 px-4 pt-3">
-        <NavLink to="/" end className={link}>Home</NavLink>
-        <NavLink to="/live" className={link}>Live</NavLink>
-        <NavLink to="/scorecard" className={link}>Scorecard</NavLink>
-        <NavLink to="/statistics" className={link}>Statistics</NavLink>
-        <NavLink to="/predictions" className={link}>Predictions</NavLink>
-        <NavLink to="/leaderboard" className={link}>Leaderboard</NavLink>
-        {user.role === "admin" && <NavLink to="/admin" className={link}>Admin</NavLink>}
-        <PushToggle />
-      </nav>
-      {offline && <p role="status" className="mx-auto mt-2 max-w-2xl rounded bg-yellow-100 px-4 py-1 text-sm">You are offline. Showing the last saved data.</p>}
+      <header className="border-b border-white/20 bg-pitch text-white">
+        <div className="mx-auto max-w-5xl px-5 pt-5">
+          <div className="flex items-center justify-between gap-3">
+            <NavLink to="/" className="wordmark text-xl">Krikbuzz</NavLink>
+            <div className="flex items-center gap-3 text-sm">
+              <PushToggle />
+              <span className="hidden text-white/70 sm:inline">{user.username}</span>
+              <button onClick={logout} className="font-bold">Log out</button>
+            </div>
+          </div>
+          <nav aria-label="Main" className="mt-4 flex gap-6 overflow-x-auto">
+            {LINKS.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"} className={tab}>{label}</NavLink>)}
+            {user.role === "admin" && <NavLink to="/admin" className={tab}>Admin</NavLink>}
+          </nav>
+        </div>
+      </header>
+      {offline && <p role="status" className="bg-gold px-5 py-1.5 text-center text-sm font-semibold">You are offline. Showing the last saved data.</p>}
       <Outlet />
     </>
   );

@@ -39,34 +39,36 @@ export default function AssistantPanel() {
       setQuestion(text);
       ask(text, true);  // spoken question, spoken answer
     };
-    rec.onerror = () => setError("I couldn't hear you. Check microphone permission and try again.");
+    rec.onerror = () => setError("Could not hear you. Check the microphone permission and try again.");
     rec.onend = () => setListening(false);
     setListening(true);
     rec.start();
   };
 
   return (
-    <section className="mt-6 space-y-3 rounded-2xl bg-white p-3 shadow-sm">
-      <h2 className="font-semibold">Ask the match</h2>
-      <form onSubmit={(e) => { e.preventDefault(); ask(question); }} className="flex gap-2">
-        <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300}
-          placeholder="Who is the top scorer?" className="min-w-0 flex-1 rounded-lg border px-3 py-2" />
+    <div className="pt-5">
+      <form onSubmit={(e) => { e.preventDefault(); ask(question); }} className="flex gap-3">
+        <input aria-label="Question" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300}
+          placeholder="Who is the top scorer?" className="h-11 min-w-0 flex-1 rounded border border-line bg-white px-3" />
         {Recognition && (
-          <button type="button" onClick={listen} disabled={listening || busy} aria-label="Ask by voice"
-            className={`rounded-lg border px-3 ${listening ? "bg-red-100" : ""}`}>{listening ? "Listening…" : "🎤"}</button>
+          <button type="button" onClick={listen} disabled={listening || busy}
+            className="h-11 rounded border border-line bg-white px-4 text-sm font-semibold">{listening ? "Listening" : "Speak"}</button>
         )}
-        <button disabled={busy} className="rounded-lg bg-blue-950 px-4 text-white disabled:opacity-50">{busy ? "…" : "Ask"}</button>
+        <button disabled={busy} className="h-11 rounded bg-ink px-5 font-semibold text-white disabled:opacity-60">{busy ? "Asking" : "Ask"}</button>
       </form>
-      {answer && <p className="rounded-lg bg-blue-50 p-3 text-sm">{answer}</p>}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {answer && <p className="mt-4 border-l-4 border-pitch bg-white px-4 py-3">{answer}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-wicket">{error}</p>}
       {summary.data?.items.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold">Match summaries</h3>
-          {summary.data.items.map((s, i) => (
-            <p key={i} className="mt-1 text-sm text-slate-700"><b className="capitalize">{s.type}:</b> {s.text}</p>
+        <div className="mt-8">
+          <h3 className="border-b-2 border-ink pb-2 font-bold">Match summaries</h3>
+          {summary.data.items.map((item, i) => (
+            <div key={i} className="border-b border-line py-4">
+              <p className="font-bold capitalize">{item.type}</p>
+              <p className="mt-1 text-[15px] leading-relaxed">{item.text}</p>
+            </div>
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

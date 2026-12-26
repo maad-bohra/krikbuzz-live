@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
 import { errorMessage } from "../../services/api.js";
+import BallChip from "./BallChip.jsx";
+
+const SAMPLE = [{ runs: 1 }, { runs: 4 }, { runs: 0 }, { wicket: true }, { runs: 6 }, { runs: 2 }];
 
 export default function AuthForm({ mode }) {
   const isRegister = mode === "register";
@@ -27,24 +30,44 @@ export default function AuthForm({ mode }) {
     }
   };
 
-  const input = "w-full rounded-lg border border-slate-300 px-3 py-2";
+  const field = (key, label, type = "text") => (
+    <div className="mt-5">
+      <label htmlFor={key} className="block text-sm font-semibold">{label}</label>
+      <input id={key} type={type} required value={form[key]} onChange={set(key)}
+        className="mt-1.5 h-11 w-full rounded border border-line bg-white px-3" />
+    </div>
+  );
+
   return (
-    <main className="mx-auto mt-16 max-w-sm px-4">
-      <h1 className="mb-6 text-center text-2xl font-bold text-blue-950">Krikbuzz Live</h1>
-      <form onSubmit={submit} className="space-y-3 rounded-2xl bg-white p-6 shadow">
-        {isRegister && (
-          <input className={input} placeholder="Username" value={form.username} onChange={set("username")} required />
-        )}
-        <input className={input} type="email" placeholder="Email" value={form.email} onChange={set("email")} required />
-        <input className={input} type="password" placeholder="Password" value={form.password} onChange={set("password")} required />
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-blue-950 py-2 font-semibold text-white disabled:opacity-50">
-          {busy ? "Please wait…" : isRegister ? "Create account" : "Log in"}
-        </button>
-        <p className="text-center text-sm text-slate-500">
-          {isRegister ? <Link to="/login">Already registered? Log in</Link> : <Link to="/register">New here? Create an account</Link>}
-        </p>
-      </form>
-    </main>
+    <div className="grid min-h-screen md:grid-cols-2">
+      <section className="flex flex-col justify-between gap-10 bg-pitch p-6 text-white md:p-14">
+        <p className="wordmark text-xl">Krikbuzz</p>
+        <div>
+          <h1 className="display text-[2.9rem] leading-[0.95] md:text-[5.5rem]">Call the next over before it’s bowled.</h1>
+          <p className="mt-5 max-w-md text-lg text-white/75">A simulated T20 played ball by ball, with live scores, fan chat and a prediction table.</p>
+        </div>
+        <div className="hidden gap-3 md:flex" aria-hidden="true">
+          {SAMPLE.map((b, i) => <BallChip key={i} ball={b} onDark size="sm" />)}
+        </div>
+      </section>
+      <section className="flex items-start px-6 py-10 md:items-center md:justify-center md:px-14">
+        <form onSubmit={submit} className="w-full max-w-sm">
+          <h2 className="border-b-2 border-ink pb-3 text-xl font-bold">{isRegister ? "Create an account" : "Log in"}</h2>
+          {isRegister && field("username", "Username")}
+          {field("email", "Email", "email")}
+          {field("password", "Password", "password")}
+          {error && <p role="alert" className="mt-4 text-sm text-wicket">{error}</p>}
+          <button disabled={busy} className="mt-6 h-11 w-full rounded bg-pitch font-semibold text-white disabled:opacity-60">
+            {busy ? "Please wait" : isRegister ? "Create account" : "Log in"}
+          </button>
+          <p className="mt-5 text-fade">
+            {isRegister ? "Already registered? " : "New here? "}
+            <Link className="font-semibold text-ink underline underline-offset-4" to={isRegister ? "/login" : "/register"}>
+              {isRegister ? "Log in" : "Create an account"}
+            </Link>
+          </p>
+        </form>
+      </section>
+    </div>
   );
 }

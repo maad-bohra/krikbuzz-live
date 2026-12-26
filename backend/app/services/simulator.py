@@ -15,10 +15,8 @@ from app.services.scoring import InningsState, Outcome
 log = logging.getLogger(__name__)
 
 SQUADS = {
-    ("India", "IND"): "Abhishek Sharma,Sanju Samson,Suryakumar Yadav,Tilak Varma,Hardik Pandya,Shivam Dube,"
-                      "Axar Patel,Kuldeep Yadav,Arshdeep Singh,Jasprit Bumrah,Varun Chakaravarthy",
-    ("Australia", "AUS"): "Travis Head,Mitchell Marsh,Josh Inglis,Cameron Green,Tim David,Glenn Maxwell,"
-                          "Marcus Stoinis,Pat Cummins,Adam Zampa,Josh Hazlewood,Nathan Ellis",
+    ("Jaipur Royals XI", "JAI"): "Arjun,Kabir,Vivaan,Rohan,Ishaan,Dev,Aman,Zaid,Nikhil,Sahil,Yash",
+    ("Mumbai Meteors", "MUM"): "Aditya,Reyansh,Farhan,Karan,Neel,Om,Pranav,Imran,Tarun,Varun,Harsh",
 }
 
 
@@ -122,11 +120,16 @@ def bowl(db: Session, match: Match, instance: MatchInstance, events: list) -> No
     innings.total_runs, innings.wickets = state.runs, state.wickets
     innings.legal_balls, innings.extras = state.legal_balls, state.extras
 
+    def card(position: int) -> dict:  # a batter's score after this ball, for the scoreboard
+        stats = state.batters.get(position, {"runs": 0, "balls": 0})
+        return {"name": batting[position].name, "runs": stats["runs"], "balls": stats["balls"]}
+
     sent = add_event(db, match, instance.id, "ball_update", {
         "innings": innings.innings_number, "over": over, "ball": number,
         "runs": ball.batter_runs + ball.extra_runs, "wicket": ball.wicket, "extra": ball.extra_type,
         "total_runs": state.runs, "total_wickets": state.wickets, "overs": state.overs,
-        "batter": striker.name, "bowler": bowler.name, "commentary": text}, events)
+        "batter": striker.name, "bowler": bowler.name, "commentary": text,
+        "striker": card(state.striker), "non_striker": card(state.non_striker)}, events)
     db.add(Delivery(
         match_instance_id=instance.id, innings_id=innings.id, sequence_number=sent["sequence"],
         over_number=over, delivery_number=number, striker_id=striker.id,
